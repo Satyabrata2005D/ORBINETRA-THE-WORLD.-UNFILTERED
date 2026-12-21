@@ -208,7 +208,7 @@ test('GET /api/news/date-range, /api/providers/status, /api/news/sources, and /a
   assert.equal(c.status, 200);
 
   const pData = await p.json();
-  assert.ok(pData.providers.some((x) => x.providerId === 'rss' && x.configured === true));
+  assert.ok(pData.providers.some((x) => x.providerId === 'rss' && x.status !== 'unconfigured' && !('configured' in x)));
   const sData = await s.json();
   assert.ok(sData.sources.length >= 20);
 });
@@ -307,16 +307,17 @@ test('Phase 12 coverage, events, health/usage, sync status, by-country, and admi
   assert.equal(byCountry.status, 200);
   assert.equal(evRes.status, 200);
   assert.equal(healthRes.status, 200);
-  assert.equal(usageRes.status, 200);
+  assert.equal(usageRes.status, 401);
   assert.equal(covRes.status, 200);
   assert.equal(syncRes.status, 200);
   assert.equal(adminUnauth.status, 401);
   assert.equal(backfillUnauth.status, 401);
 
   // Verify /health, /health/ready, X-Request-Id, and RBAC hardening on /api/ai-research/:jobId
-  const [livenessRes, readyRes, aiJobUnauth, aiSrcUnauth, aiVerUnauth, badImgRes] = await Promise.all([
+  const [livenessRes, readyRes, aiStatusRes, aiJobUnauth, aiSrcUnauth, aiVerUnauth, badImgRes] = await Promise.all([
     fetch(`${baseUrl}/health`),
     fetch(`${baseUrl}/health/ready`),
+    fetch(`${baseUrl}/api/ai/providers/status`),
     fetch(`${baseUrl}/api/ai-research/job_test_123`),
     fetch(`${baseUrl}/api/ai-research/job_test_123/sources`),
     fetch(`${baseUrl}/api/ai-research/job_test_123/verification`),
@@ -324,19 +325,41 @@ test('Phase 12 coverage, events, health/usage, sync status, by-country, and admi
   ]);
   assert.equal(livenessRes.status, 200);
   assert.ok(livenessRes.headers.get('x-request-id'));
+  const livenessJson = await livenessRes.json();
+  assert.equal(livenessJson.status, 'ok');
+  assert.equal('emailOtp' in livenessJson, false);
+  assert.equal('avatarStorage' in livenessJson, false);
   assert.equal(readyRes.status, 200);
   const readyJson = await readyRes.json();
-  assert.equal(readyJson.checks.database, 'ok');
+  assert.equal(readyJson.status, 'ready');
+  assert.equal('checks' in readyJson, false);
+  assert.equal('emailOtp' in readyJson, false);
+  assert.equal('avatarStorage' in readyJson, false);
+  assert.equal(aiStatusRes.status, 200);
+  const aiStatusJson = await aiStatusRes.json();
+  for (const p of aiStatusJson.providers || []) {
+    assert.equal('configured' in p, false);
+    assert.equal('model' in p, false);
+  }
   assert.equal(aiJobUnauth.status, 401);
   assert.equal(aiSrcUnauth.status, 401);
   assert.equal(aiVerUnauth.status, 401);
   assert.equal(badImgRes.status, 400);
 
   const covData = await covRes.json();
-  assert.ok(Array.isArray(covData.limitations));
+  assert.equal('limitations' in covData, false);
+  assert.equal('failedProviderRequests' in (covData.totals || {}), false);
+  assert.equal('duplicatesPrevented' in (covData.totals || {}), false);
   assert.ok(typeof covData.totals?.articles === 'number');
   const healthData = await healthRes.json();
   assert.ok(healthData.totalProviders >= 7);
+  for (const p of healthData.providers || []) {
+    assert.equal('configured' in p, false);
+    assert.equal('dailyLimit' in p, false);
+    assert.equal('requestsToday' in p, false);
+  }
+  const syncData = await syncRes.json();
+  assert.equal('latestJob' in syncData, false);
 
   if (dbConnected) {
     const ts = Date.now();

@@ -60,9 +60,9 @@ export default function LiveStatusBar({ onRefreshed, label = 'Global Synchroniza
   }
 
   const isLive = Boolean(status?.liveDataAvailable && status?.databaseConnected);
-  const activeProviders = providers.filter((p) => p.configured && p.status !== 'unconfigured');
+  const activeProviders = providers.filter((p) => p.status && p.status !== 'unconfigured');
   const erProvider = providers.find((p) => p.providerId === 'eventregistry');
-  const hasTokens = typeof erProvider?.availableTokens === 'number' || typeof erProvider?.usedTokens === 'number';
+  const hasTokens = isStaff && (typeof erProvider?.availableTokens === 'number' || typeof erProvider?.usedTokens === 'number');
 
   return (
     <div className="live-status-bar" role="region" aria-label="Live news synchronization status">

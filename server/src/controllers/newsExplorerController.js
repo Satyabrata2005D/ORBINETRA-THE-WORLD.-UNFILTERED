@@ -31,16 +31,11 @@ function sanitizeProviderForPublic(p) {
     kind: p.kind,
     docsUrl: p.docsUrl,
     notes: p.notes || '',
-    configured: p.configured,
     status: p.status,
-    statusState: p.statusState,
-    dailyLimit: p.dailyLimit || 0,
-    requestsToday: p.requestsToday || 0,
     totalSynced: p.totalSynced || 0,
     supportsHistorical: p.supportsHistorical,
     archiveStartDate: p.archiveStartDate,
-    supportsEventSearch: p.supportsEventSearch,
-    lastSuccessAt: p.lastSuccessAt || null
+    supportsEventSearch: p.supportsEventSearch
   };
 }
 
@@ -255,10 +250,11 @@ export async function syncStatus(req, res, next) {
   try {
     const status = await getSyncStatusSummary();
     if (!isStaffUser(req)) {
-      const { latestJob, ...safeStatus } = status || {};
       return res.json({
-        ...safeStatus,
-        ...(latestJob ? { latestJob: { status: latestJob.status, startedAt: latestJob.startedAt, finishedAt: latestJob.finishedAt } } : {})
+        liveDataAvailable: Boolean(status?.liveDataAvailable),
+        databaseConnected: Boolean(status?.databaseConnected),
+        totalArticles: Number(status?.totalArticles || 0),
+        lastUpdatedAt: status?.lastUpdatedAt || null
       });
     }
     return res.json(status);
@@ -392,13 +388,19 @@ export async function coverageReport(req, res, next) {
   try {
     const report = await getCoverageSummary();
     if (!isStaffUser(req)) {
+      const t = report.totals || {};
       return res.json({
         databaseConnected: report.databaseConnected,
         tenYearCutoff: report.tenYearCutoff,
         historicalArchiveConnected: report.historicalArchiveConnected,
-        totals: report.totals,
-        countryBreakdown: report.countryBreakdown,
-        limitations: report.limitations
+        totals: {
+          articles: t.articles || 0,
+          events: t.events || 0,
+          sources: t.sources || 0,
+          countriesCovered: t.countriesCovered || 0,
+          languages: t.languages || []
+        },
+        countryBreakdown: report.countryBreakdown
       });
     }
     return res.json(report);

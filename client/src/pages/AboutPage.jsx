@@ -93,14 +93,18 @@ export default function AboutPage() {
                 <span className="eyebrow" style={{ marginBottom: 4 }}>Events Clustered</span>
                 <strong style={{ fontSize: 28 }}>{coverage.totals?.events ?? 0}</strong>
                 <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4 }}>
-                  {coverage.totals?.duplicatesPrevented ?? 0} duplicate records prevented
+                  {typeof coverage.totals?.duplicatesPrevented === 'number'
+                    ? `${coverage.totals.duplicatesPrevented} duplicate records prevented`
+                    : 'Grouped across synchronized publishers'}
                 </div>
               </div>
               <div className="panel-card" style={{ padding: 18 }}>
                 <span className="eyebrow" style={{ marginBottom: 4 }}>Active Sources</span>
                 <strong style={{ fontSize: 28 }}>{coverage.totals?.sources ?? sources.length}</strong>
                 <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4 }}>
-                  {coverage.totals?.failedProviderRequests ?? 0} failed upstream requests logged
+                  {typeof coverage.totals?.failedProviderRequests === 'number'
+                    ? `${coverage.totals.failedProviderRequests} failed upstream requests logged`
+                    : 'Verified RSS & authorized news adapters'}
                 </div>
               </div>
             </div>
@@ -143,8 +147,8 @@ export default function AboutPage() {
               <div key={p.providerId} className="panel-card">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
                   <strong style={{ fontSize: 16 }}>{p.name}</strong>
-                  <span className={`status-chip ${p.configured ? 'live' : 'off'}`}>
-                    {p.configured ? p.status : 'unconfigured'}
+                  <span className={`status-chip ${p.status && p.status !== 'unconfigured' ? 'live' : 'off'}`}>
+                    {p.status || 'unconfigured'}
                   </span>
                 </div>
                 <p style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.6, marginBottom: 10 }}>

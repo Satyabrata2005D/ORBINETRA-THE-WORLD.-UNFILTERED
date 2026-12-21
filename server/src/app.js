@@ -29,8 +29,7 @@ import {
 } from './controllers/newsExplorerController.js';
 import { allowRoles, optionalAuth, requireAuth } from './middleware/auth.js';
 import { errorHandler, notFound } from './middleware/errorHandler.js';
-import { readLocalAvatar, getAvatarStorageStatus } from './services/avatarStorageService.js';
-import { getEmailServiceStatus } from './services/emailService.js';
+import { readLocalAvatar } from './services/avatarStorageService.js';
 import { databaseReady } from './config/database.js';
 
 const app = express();
@@ -112,15 +111,8 @@ const authOuterLimiter = rateLimit({
 });
 
 function buildHealthPayload() {
-  const email = getEmailServiceStatus();
-  const storage = getAvatarStorageStatus();
   return {
     status: 'ok',
-    brand: 'ORBINETRA',
-    tagline: 'THE WORLD. UNFILTERED.',
-    version: '1.0.0',
-    emailOtp: { configured: email.smtpConfigured, mode: email.mode },
-    avatarStorage: { provider: storage.provider, configured: storage.configured, persistent: storage.persistent },
     timestamp: new Date().toISOString()
   };
 }
@@ -136,16 +128,9 @@ app.get('/health/ready', async (req, res) => {
       dbOk = false;
     }
   }
-  const email = getEmailServiceStatus();
-  const storage = getAvatarStorageStatus();
   const ready = dbOk;
   return res.status(ready ? 200 : 503).json({
     status: ready ? 'ready' : 'not_ready',
-    checks: {
-      database: dbOk ? 'ok' : 'unavailable',
-      emailOtp: email.smtpConfigured ? 'smtp_configured' : email.mode,
-      avatarStorage: storage.configured ? storage.provider : 'unconfigured'
-    },
     timestamp: new Date().toISOString()
   });
 });
@@ -169,7 +154,7 @@ app.get('/api/coverage', optionalAuth, coverageReport);
 app.get('/api/sync/status', optionalAuth, syncStatus);
 app.get('/api/providers/status', optionalAuth, providersStatus);
 app.get('/api/providers/health', optionalAuth, providersHealth);
-app.get('/api/providers/usage', optionalAuth, providersUsage);
+app.get('/api/providers/usage', requireAuth, allowRoles('editor', 'admin'), providersUsage);
 app.get('/api/admin/dashboard', requireAuth, allowRoles('admin'), coverageReport);
 app.post('/api/admin/backfill', requireAuth, allowRoles('admin'), adminBackfill);
 app.use('/api/auth', authOuterLimiter, authRoutes);

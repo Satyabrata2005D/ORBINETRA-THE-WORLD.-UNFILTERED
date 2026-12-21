@@ -481,9 +481,7 @@ export async function getAIProviderStatus(req, res, next) {
         providers: (summary.providers || []).map((p) => ({
           providerId: p.providerId,
           name: p.name,
-          configured: p.configured,
-          status: p.status,
-          model: p.model
+          status: p.status
         }))
       });
     }
