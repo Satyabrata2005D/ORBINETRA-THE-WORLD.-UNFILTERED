@@ -1,3 +1,5 @@
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import mongoose from 'mongoose';
 import { connectDatabase } from '../config/database.js';
 import { User } from '../models/User.js';
@@ -57,7 +59,7 @@ export async function runPiiEncryptionMigration({ apply = false, filter = {} } =
   return stats;
 }
 
-const isCli = import.meta.url === `file://${process.argv[1]}`;
+const isCli = Boolean(process.argv[1]) && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
 if (isCli) {
   const apply = process.argv.includes('--apply');
   const connected = await connectDatabase();
