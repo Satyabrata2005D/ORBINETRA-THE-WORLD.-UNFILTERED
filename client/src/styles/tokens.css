@@ -1,0 +1,77 @@
+:root {
+  color-scheme: light;
+  /* Core Brand Palette: Deep Emerald, Midnight Navy, Soft White & Controlled Accents */
+  --bg-page: #f4f7f4;
+  --bg-surface: #ffffff;
+  --bg-surface-alt: #ebf1ec;
+  --bg-glass: rgba(255, 255, 255, 0.78);
+  --bg-glass-strong: rgba(255, 255, 255, 0.92);
+  --bg-hero: linear-gradient(135deg, #09182b 0%, #0d3b2e 55%, #0b2436 100%);
+
+  --emerald-deep: #0c3b2e;
+  --emerald-mid: #125442;
+  --emerald-bright: #047857;
+  --emerald-tint: #dff2e8;
+
+  --navy-midnight: #0a1628;
+  --navy-slate: #162944;
+
+  --accent-coral: #b9440c;
+  --accent-coral-hover: #983608;
+  --accent-amber: #f59e0b;
+
+  --text-primary: #0f201a;
+  --text-secondary: #374a42;
+  --text-muted: #4c5f56;
+  --text-on-dark: #f2f7f4;
+  --text-on-dark-muted: #b6cabf;
+
+  --border-subtle: rgba(12, 59, 46, 0.12);
+  --border-strong: rgba(12, 59, 46, 0.22);
+  --border-glass: rgba(255, 255, 255, 0.45);
+
+  --shadow-card: 0 12px 30px -12px rgba(10, 22, 40, 0.12), 0 2px 6px rgba(12, 59, 46, 0.05);
+  --shadow-card-hover: 0 24px 48px -16px rgba(10, 22, 40, 0.2), 0 6px 14px rgba(12, 59, 46, 0.09);
+  --shadow-editorial: 12px 14px 0 rgba(18, 84, 66, 0.14);
+  --shadow-modal: 0 32px 90px rgba(7, 15, 28, 0.38);
+
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 24px;
+  --radius-pill: 999px;
+
+  --font-display: 'Fraunces', Georgia, serif;
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'DM Mono', ui-monospace, monospace;
+
+  --container-max: 1320px;
+  --nav-height: 68px;
+  --transition-fast: 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  --transition-smooth: 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-theme='midnight'] {
+  color-scheme: dark;
+  --bg-page: #07111e;
+  --bg-surface: #0e1c30;
+  --bg-surface-alt: #142742;
+  --bg-glass: rgba(14, 28, 48, 0.8);
+  --bg-glass-strong: rgba(16, 32, 54, 0.94);
+
+  --emerald-bright: #34d399;
+  --emerald-tint: rgba(16, 185, 129, 0.16);
+  --accent-coral: #fb923c;
+  --accent-coral-hover: #f97316;
+
+  --text-primary: #eef4f1;
+  --text-secondary: #b9c9c2;
+  --text-muted: #8ca198;
+
+  --border-subtle: rgba(162, 209, 190, 0.14);
+  --border-strong: rgba(162, 209, 190, 0.28);
+  --border-glass: rgba(255, 255, 255, 0.1);
+
+  --shadow-card: 0 14px 34px -10px rgba(0, 0, 0, 0.45);
+  --shadow-card-hover: 0 26px 52px -12px rgba(0, 0, 0, 0.65);
+  --shadow-editorial: 12px 14px 0 rgba(16, 185, 129, 0.15);
+}

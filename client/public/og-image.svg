@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1200" y2="630" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0a1628" />
+      <stop offset="52%" stop-color="#0c3b2e" />
+      <stop offset="100%" stop-color="#0b2436" />
+    </linearGradient>
+    <linearGradient id="ring" x1="120" y1="140" x2="420" y2="490" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6ee7b7" />
+      <stop offset="60%" stop-color="#10b981" />
+      <stop offset="100%" stop-color="#38bdf8" />
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)" />
+  <circle cx="270" cy="315" r="210" fill="rgba(16,185,129,0.08)" />
+  <ellipse cx="270" cy="315" rx="185" ry="76" transform="rotate(-26 270 315)" stroke="url(#ring)" stroke-width="8" />
+  <circle cx="270" cy="315" r="120" stroke="#f2f7f4" stroke-width="14" />
+  <path d="M270 195C228 232 228 398 270 435" stroke="rgba(242,247,244,0.45)" stroke-width="6" stroke-linecap="round" />
+  <path d="M150 315H390" stroke="rgba(242,247,244,0.35)" stroke-width="6" stroke-linecap="round" />
+  <circle cx="408" cy="236" r="18" fill="#e06a2b" stroke="#0a1628" stroke-width="6" />
+  <text x="520" y="275" fill="#6ee7b7" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="700" letter-spacing="5">GLOBAL NEWS &amp; INTELLIGENCE PLATFORM</text>
+  <text x="520" y="355" fill="#ffffff" font-family="system-ui, -apple-system, sans-serif" font-size="84" font-weight="800" letter-spacing="2">ORBINETRA</text>
+  <text x="520" y="418" fill="#e06a2b" font-family="system-ui, -apple-system, sans-serif" font-size="30" font-weight="700" letter-spacing="4">THE WORLD. UNFILTERED.</text>
+</svg>
