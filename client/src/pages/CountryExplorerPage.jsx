@@ -25,7 +25,8 @@ export default function CountryExplorerPage() {
   const { code } = useParams();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { countries, priorityData, preferences, setSelectedCountry, notify } = useApp();
+  const { countries, priorityData, preferences, setSelectedCountry, notify, user } = useApp();
+  const isStaff = Boolean(user && ['editor', 'admin'].includes(user.role));
 
   const activeCountry = (code || searchParams.get('country') || preferences.preferredCountry || 'ALL').toUpperCase();
   const todayIso = getTodayIsoInTz(preferences.timezone);
@@ -283,7 +284,7 @@ export default function CountryExplorerPage() {
           onDateChange={(d) => { setDate(d); setPreset('custom'); setPage(1); }}
           onRangeChange={(f, t) => { setFrom(f); setTo(t); setPreset('range'); setPage(1); }}
           onDateModeChange={(m) => { setDateMode(m); setPage(1); }}
-          onRefreshDate={handleRefreshDate}
+          onRefreshDate={isStaff ? handleRefreshDate : undefined}
           refreshingDate={refreshingDate}
           onReset={resetFilters}
         />

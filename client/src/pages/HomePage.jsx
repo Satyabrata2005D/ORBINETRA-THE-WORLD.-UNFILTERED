@@ -474,7 +474,7 @@ export default function HomePage() {
             onDateChange={(d) => { setSelectedDate(d); setPreset('custom'); setDateFilterActive(true); setPage(1); }}
             onRangeChange={(f, t) => { setRangeFrom(f); setRangeTo(t); setPreset('range'); setDateFilterActive(true); setPage(1); }}
             onDateModeChange={(m) => { setDateMode(m); setDateFilterActive(true); setPage(1); }}
-            onRefreshDate={dateFilterActive ? handleRefreshDate : undefined}
+            onRefreshDate={user && ['editor', 'admin'].includes(user.role) && dateFilterActive ? handleRefreshDate : undefined}
             refreshingDate={refreshingDate}
             onReset={dateFilterActive ? resetToLatest : undefined}
           />

@@ -130,7 +130,7 @@ export async function explore(req, res, next) {
       sort: input.sort,
       page: input.page,
       limit: input.limit,
-      refresh: input.refresh === 'true'
+      refresh: isStaffUser(req) && input.refresh === 'true'
     });
     return res.json(result);
   } catch (error) { return next(error); }
@@ -155,7 +155,7 @@ export async function byEventDate(req, res, next) {
       sort: input.sort,
       page: input.page,
       limit: input.limit,
-      refresh: input.refresh === 'true'
+      refresh: isStaffUser(req) && input.refresh === 'true'
     });
     return res.json(result);
   } catch (error) { return next(error); }

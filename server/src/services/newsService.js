@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import { Article } from '../models/Article.js';
 import { NewsEvent } from '../models/NewsEvent.js';
+import { ProviderStatus } from '../models/ProviderStatus.js';
 import { databaseReady } from '../config/database.js';
 import { env, getTenYearCutoffIso } from '../config/env.js';
 import { getCountry } from '../data/countries.js';
@@ -43,6 +44,62 @@ function boundedSet(map, key, value) {
 }
 
 const onDemandCache = new Map();
+const onDemandMemQuota = new Map();
+
+export function resetOnDemandQuotaForTests() {
+  onDemandMemQuota.clear();
+  onDemandCache.clear();
+  historicalQueryCache.clear();
+  eventFetchCache.clear();
+}
+
+/**
+ * Enforces a global daily cap per external provider for anonymous/on-demand searches
+ * and page views so unauthenticated traffic cannot drain paid API quotas.
+ * Returns true if the call is allowed, false if MongoDB-only fallback must be used.
+ */
+export async function consumeOnDemandQuota(providerId, { limit = env.onDemandDailyLimit, bypass = false } = {}) {
+  if (bypass) return true;
+  if (!Number.isFinite(limit) || limit <= 0) return false;
+  const today = formatDateInTimeZone(new Date(), 'UTC');
+
+  if (databaseReady()) {
+    try {
+      await ProviderStatus.updateOne(
+        { providerId, onDemandQuotaDate: { $ne: today } },
+        {
+          $set: { onDemandQuotaDate: today, onDemandRequestsToday: 0 },
+          $setOnInsert: { name: providerId, kind: 'aggregator_api' }
+        },
+        { upsert: true }
+      ).catch(() => {});
+      const updated = await ProviderStatus.findOneAndUpdate(
+        { providerId, onDemandQuotaDate: today, onDemandRequestsToday: { $lt: limit } },
+        { $inc: { onDemandRequestsToday: 1 } },
+        { new: true }
+      ).lean();
+      return Boolean(updated);
+    } catch {
+      // Fall through to in-memory cap rather than permitting unbounded upstream spend
+    }
+  }
+
+  const key = `${providerId}::${today}`;
+  const used = onDemandMemQuota.get(key) || 0;
+  if (used >= limit) return false;
+  boundedSet(onDemandMemQuota, key, used + 1);
+  return true;
+}
+
+function quotaExhaustedDiag(providerId, providerName) {
+  return {
+    providerId,
+    providerName,
+    state: RESPONSE_STATES.RATE_LIMITED,
+    statusCode: 429,
+    message: 'Daily on-demand query budget reached; serving stored MongoDB articles.'
+  };
+}
 const countryFetchCache = new Map();
 const historicalRefreshCache = new Map();
 const historicalQueryCache = new Map();
@@ -111,7 +168,8 @@ async function fetchFromConfiguredProviders({
   scope = 'all',
   page = 1,
   limit = 20,
-  minCombined = 6
+  minCombined = 6,
+  bypassOnDemandCap = false
 }) {
   const combinedArticles = [];
   const combinedEvents = [];
@@ -123,7 +181,9 @@ async function fetchFromConfiguredProviders({
 
   // 1. NewsAPI.ai / Event Registry (primary 10-year historical & event provider since 2014)
   if (env.newsApiAiKey) {
-    try {
+    if (!(await consumeOnDemandQuota('eventregistry', { bypass: bypassOnDemandCap }))) {
+      diagnostics.push(quotaExhaustedDiag('eventregistry', 'NewsAPI.ai (Event Registry)'));
+    } else try {
       if (dateMode === 'event') {
         const erEvents = await eventRegistryProvider.fetchEvents({ country, startIso, endIso, query, category, page, count: 10 });
         combinedEvents.push(...(erEvents.events || []));
@@ -155,7 +215,9 @@ async function fetchFromConfiguredProviders({
 
   // 1b. APILayer Mediastack (if explicitly configured for Mediastack, up to 5 years archive)
   if (env.mediastackApiKey && combinedArticles.length < minCombined && env.newsProvider !== 'eventregistry') {
-    try {
+    if (!(await consumeOnDemandQuota('mediastack', { bypass: bypassOnDemandCap }))) {
+      diagnostics.push(quotaExhaustedDiag('mediastack', 'APILayer Mediastack'));
+    } else try {
       const msRes = await mediastackProvider.fetchArticles({ country, startIso, endIso, query, category, language, scope, page, limit });
       const items = msRes.articles || [];
       combinedArticles.push(...items);
@@ -171,7 +233,9 @@ async function fetchFromConfiguredProviders({
 
   // 2. World News API (Free plan: 50 points/day, 30-day archive window — skip >30-day historical queries)
   if (!isOlderThanRecentWindow && env.worldNewsApiKey && combinedArticles.length < minCombined && env.newsProvider !== 'eventregistry') {
-    try {
+    if (!(await consumeOnDemandQuota('worldnewsapi', { bypass: bypassOnDemandCap }))) {
+      diagnostics.push(quotaExhaustedDiag('worldnewsapi', 'World News API'));
+    } else try {
       const wnaRes = await worldNewsApiProvider.fetchArticles({ country, startIso, endIso, query, category, language, live, scope, page, limit });
       const items = wnaRes.articles || [];
       combinedArticles.push(...items);
@@ -187,7 +251,9 @@ async function fetchFromConfiguredProviders({
 
   // 3. AllNewsAPI (Free plan: 50 req/day, 30-day archive window — skip >30-day historical queries)
   if (!isOlderThanRecentWindow && env.allNewsApiKey && combinedArticles.length < minCombined && env.newsProvider !== 'eventregistry') {
-    try {
+    if (!(await consumeOnDemandQuota('allnewsapi', { bypass: bypassOnDemandCap }))) {
+      diagnostics.push(quotaExhaustedDiag('allnewsapi', 'AllNewsAPI'));
+    } else try {
       const anRes = await allNewsApiProvider.fetchArticles({ country, startIso, endIso, query, category, live, scope, page, limit });
       const items = anRes.articles || [];
       combinedArticles.push(...items);
@@ -203,7 +269,9 @@ async function fetchFromConfiguredProviders({
 
   // 3. NewsCatcher API v3 (recent window / non-legacy mode when configured)
   if (!isOlderThanRecentWindow && env.newscatcherApiKey && combinedArticles.length < minCombined && env.newsProvider !== 'eventregistry') {
-    try {
+    if (!(await consumeOnDemandQuota('newscatcher', { bypass: bypassOnDemandCap }))) {
+      diagnostics.push(quotaExhaustedDiag('newscatcher', 'NewsCatcher API v3'));
+    } else try {
       const ncRes = await newscatcherProvider.fetchArticles({ country, startIso, endIso, query, category, language, live, scope, page, limit });
       const items = ncRes.articles || [];
       combinedArticles.push(...items);
@@ -219,7 +287,9 @@ async function fetchFromConfiguredProviders({
 
   // 3. The Guardian Open Platform (deep historical archive since 1999)
   if (env.guardianApiKey && combinedArticles.length < minCombined) {
-    try {
+    if (!(await consumeOnDemandQuota('guardian', { bypass: bypassOnDemandCap }))) {
+      diagnostics.push(quotaExhaustedDiag('guardian', 'The Guardian Open Platform'));
+    } else try {
       const items = await fetchFromGuardian({ country, startIso, endIso, query, category });
       combinedArticles.push(...items);
       usedProviders.push('The Guardian Open Platform');
@@ -234,7 +304,9 @@ async function fetchFromConfiguredProviders({
 
   // 4. GNews API v4 (free tier: 30-day window only — do not send >30-day historical queries)
   if (!isOlderThanRecentWindow && env.gnewsApiKey && combinedArticles.length < minCombined && env.newsProvider !== 'eventregistry') {
-    try {
+    if (!(await consumeOnDemandQuota('gnews', { bypass: bypassOnDemandCap }))) {
+      diagnostics.push(quotaExhaustedDiag('gnews', 'GNews API v4'));
+    } else try {
       const items = await fetchFromGnews({ country, startIso, endIso, query, category, language, live, scope });
       combinedArticles.push(...items);
       usedProviders.push('GNews API v4');
@@ -249,7 +321,9 @@ async function fetchFromConfiguredProviders({
 
   // 5. NewsAPI.org v2 (developer tier: 30-day window only — do not send >30-day historical queries)
   if (!isOlderThanRecentWindow && env.newsApiKey && combinedArticles.length < minCombined && env.newsProvider !== 'eventregistry') {
-    try {
+    if (!(await consumeOnDemandQuota('newsapi', { bypass: bypassOnDemandCap }))) {
+      diagnostics.push(quotaExhaustedDiag('newsapi', 'NewsAPI.org v2'));
+    } else try {
       const items = await fetchFromNewsApi({ country, startIso, endIso, query, category, language, live, scope });
       combinedArticles.push(...items);
       usedProviders.push('NewsAPI.org v2');
@@ -625,7 +699,8 @@ export async function exploreNews({
         live: isLiveToday,
         scope,
         page: numericPage,
-        limit: numericLimit
+        limit: numericLimit,
+        bypassOnDemandCap: true
       });
       providerDiagnostics = fetched.diagnostics;
       errorDiagnostics = fetched.errorDiagnostics;
@@ -667,7 +742,8 @@ export async function exploreNews({
         live: true,
         scope,
         page: numericPage,
-        limit: numericLimit
+        limit: numericLimit,
+        bypassOnDemandCap: false
       });
       providerDiagnostics = fetched.diagnostics;
       errorDiagnostics = fetched.errorDiagnostics;
@@ -699,7 +775,7 @@ export async function exploreNews({
     if (dateMode === 'event' && !stored.events.some((e) => e.providerId === 'eventregistry') && env.newsApiAiKey && !refresh) {
       const evKey = `${normalizedCode}::${effectiveFrom || 'all'}::${effectiveTo || 'all'}::${category}::${query || ''}`;
       const lastEvCheck = eventFetchCache.get(evKey) || 0;
-      if (Date.now() - lastEvCheck >= HISTORICAL_QUERY_CACHE_TTL_MS) {
+      if (Date.now() - lastEvCheck >= HISTORICAL_QUERY_CACHE_TTL_MS && (await consumeOnDemandQuota('eventregistry', { bypass: false }))) {
         boundedSet(eventFetchCache, evKey, Date.now());
         try {
           const erEvents = await eventRegistryProvider.fetchEvents({

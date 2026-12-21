@@ -123,7 +123,7 @@ export default function CategoryFeedPage({ forcedCategory }) {
             ) : articles.length === 0 ? (
               <EmptyState
                 title={`No ${meta.label.toLowerCase()} articles currently synced`}
-                message={statusMessage || 'Click Refresh News above to fetch the latest publisher feeds.'}
+                message={statusMessage || 'New stories synchronize automatically on a rolling schedule.'}
               />
             ) : (
               <>

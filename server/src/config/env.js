@@ -52,6 +52,7 @@ export const env = {
   enableRssIngestion: process.env.ENABLE_RSS_INGESTION !== 'false',
   syncIntervalMinutes: Math.max(5, numEnv(process.env.SYNC_INTERVAL_MINUTES, 15)),
   refreshCooldownSeconds: Math.max(15, numEnv(process.env.REFRESH_COOLDOWN_SECONDS, 60)),
+  onDemandDailyLimit: Math.max(0, numEnv(process.env.NEWS_ON_DEMAND_DAILY_LIMIT, 20)),
   historicalArchiveYears: 10,
 
   // AI Research, Verification, Article & Image Generation (backend-only — never exposed to client)

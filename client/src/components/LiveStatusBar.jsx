@@ -5,7 +5,8 @@ import { useApp } from '../context/AppContext.jsx';
 import { formatDateTime, timeAgo } from '../utils/formatters.js';
 
 export default function LiveStatusBar({ onRefreshed, label = 'Global Synchronization' }) {
-  const { notify, preferences } = useApp();
+  const { notify, preferences, user } = useApp();
+  const isStaff = Boolean(user && ['editor', 'admin'].includes(user.role));
   const [status, setStatus] = useState(null);
   const [providers, setProviders] = useState([]);
   const [refreshing, setRefreshing] = useState(false);
@@ -96,15 +97,17 @@ export default function LiveStatusBar({ onRefreshed, label = 'Global Synchroniza
         )}
       </div>
 
-      <button
-        type="button"
-        className="btn btn-primary btn-sm"
-        onClick={handleRefresh}
-        disabled={refreshing}
-      >
-        <RefreshCw size={14} className={refreshing ? 'spin' : ''} />
-        {refreshing ? 'Refreshing…' : 'Refresh News'}
-      </button>
+      {isStaff && (
+        <button
+          type="button"
+          className="btn btn-primary btn-sm"
+          onClick={handleRefresh}
+          disabled={refreshing}
+        >
+          <RefreshCw size={14} className={refreshing ? 'spin' : ''} />
+          {refreshing ? 'Refreshing…' : 'Refresh News'}
+        </button>
+      )}
     </div>
   );
 }

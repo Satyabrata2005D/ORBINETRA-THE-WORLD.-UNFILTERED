@@ -11,6 +11,8 @@ const providerStatusSchema = new mongoose.Schema(
     dailyLimit: { type: Number, default: 0 },
     requestsToday: { type: Number, default: 0 },
     quotaDate: { type: String, default: '' },
+    onDemandRequestsToday: { type: Number, default: 0 },
+    onDemandQuotaDate: { type: String, default: '' },
     quotaRemaining: { type: Number, default: null },
     lastHttpStatus: { type: Number, default: null },
     lastSuccessfulCountry: { type: String, uppercase: true, trim: true, default: '' },
