@@ -1,5 +1,4 @@
-import jwt from 'jsonwebtoken';
-import { env } from '../config/env.js';
+import { verifySessionToken } from '../utils/jwt.js';
 import { User } from '../models/User.js';
 import { databaseReady } from '../config/database.js';
 
@@ -12,7 +11,7 @@ export async function requireAuth(req, res, next) {
     const token = req.cookies?.session;
     if (!token) return res.status(401).json({ message: 'Please sign in to continue.' });
 
-    const payload = jwt.verify(token, env.jwtSecret);
+    const payload = verifySessionToken(token);
     const user = await User.findById(payload.sub).select('+phoneNumber +dateOfBirth +avatarStorageKey +tokenVersion');
     if (!user) return res.status(401).json({ message: 'Your session is no longer valid.' });
     if ((payload.tv ?? 0) !== (user.tokenVersion ?? 0)) {
@@ -37,7 +36,7 @@ export async function optionalAuth(req, res, next) {
   try {
     const token = req.cookies?.session;
     if (!token) return next();
-    const payload = jwt.verify(token, env.jwtSecret);
+    const payload = verifySessionToken(token);
     const user = await User.findById(payload.sub).select('+tokenVersion name role accountStatus email emailVerifiedAt countryOfOrigin preferences');
     if (
       user

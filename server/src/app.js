@@ -34,6 +34,43 @@ import { databaseReady } from './config/database.js';
 
 const app = express();
 
+export function safePathFromUrl(rawUrl) {
+  return String(rawUrl || '/').split('?')[0];
+}
+
+function buildConnectSrc() {
+  const sources = new Set(["'self'"]);
+  for (const candidate of [env.clientUrl, process.env.API_PUBLIC_URL || '']) {
+    if (!candidate) continue;
+    try {
+      const origin = new URL(candidate).origin;
+      if (origin && origin !== 'null') sources.add(origin);
+    } catch {
+      // Skip malformed optional URLs
+    }
+  }
+  return Array.from(sources);
+}
+
+export function csrfOriginGuard(req, res, next) {
+  if (
+    env.nodeEnv === 'production'
+    && ['POST', 'PATCH', 'PUT', 'DELETE'].includes(req.method)
+    && req.cookies?.session
+  ) {
+    let sourceOrigin = '';
+    if (req.headers.origin) {
+      sourceOrigin = String(req.headers.origin).trim();
+    } else if (req.headers.referer) {
+      try { sourceOrigin = new URL(String(req.headers.referer)).origin; } catch { sourceOrigin = ''; }
+    }
+    if (!sourceOrigin || sourceOrigin !== env.clientUrl) {
+      return res.status(403).json({ message: 'Cross-origin request rejected.' });
+    }
+  }
+  return next();
+}
+
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
 app.use(helmet({
@@ -44,15 +81,19 @@ app.use(helmet({
       scriptSrc: ["'self'"],
       styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
       fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
-      imgSrc: ["'self'", 'data:', 'blob:', 'https:', 'http:'],
+      imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
       mediaSrc: ["'self'", 'blob:'],
-      connectSrc: ["'self'", 'https:', 'ws:', 'wss:'],
+      connectSrc: buildConnectSrc(),
       objectSrc: ["'none'"],
       baseUri: ["'self'"],
-      frameAncestors: ["'self'"]
+      frameAncestors: ["'none'"]
     }
   }
 }));
+app.use((req, res, next) => {
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
+  next();
+});
 app.use(cors({
   origin: env.clientUrl,
   credentials: true,
@@ -68,25 +109,13 @@ app.use((req, res, next) => {
   res.setHeader('X-Request-Id', req.id);
   next();
 });
-if (env.nodeEnv !== 'test') app.use(morgan('dev'));
+morgan.token('safe-path', (req) => safePathFromUrl(req.originalUrl || req.url));
+if (env.nodeEnv !== 'test') {
+  app.use(morgan(':method :safe-path :status :response-time ms - :res[content-length]'));
+}
 
 // CSRF origin/referer check for mutating cookie-authenticated requests in production
-app.use((req, res, next) => {
-  if (
-    env.nodeEnv === 'production'
-    && ['POST', 'PATCH', 'PUT', 'DELETE'].includes(req.method)
-    && req.cookies?.session
-  ) {
-    let sourceOrigin = req.headers.origin || '';
-    if (!sourceOrigin && req.headers.referer) {
-      try { sourceOrigin = new URL(req.headers.referer).origin; } catch { sourceOrigin = 'invalid'; }
-    }
-    if (sourceOrigin && sourceOrigin !== env.clientUrl) {
-      return res.status(403).json({ message: 'Cross-origin request rejected.' });
-    }
-  }
-  return next();
-});
+app.use(csrfOriginGuard);
 
 const commonLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -157,10 +186,14 @@ app.get('/api/providers/health', optionalAuth, providersHealth);
 app.get('/api/providers/usage', requireAuth, allowRoles('editor', 'admin'), providersUsage);
 app.get('/api/admin/dashboard', requireAuth, allowRoles('admin'), coverageReport);
 app.post('/api/admin/backfill', requireAuth, allowRoles('admin'), adminBackfill);
-app.use('/api/auth', authOuterLimiter, authRoutes);
+const noStore = (req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store');
+  next();
+};
+app.use('/api/auth', noStore, authOuterLimiter, authRoutes);
 app.use('/api/news', newsExplorerRoutes);
 app.use('/api/articles', articleRoutes);
-app.use('/api/users', userRoutes);
+app.use('/api/users', noStore, userRoutes);
 app.use('/api', aiRoutes);
 app.use('/api', engagementRoutes);
 

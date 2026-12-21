@@ -1,5 +1,6 @@
 export function notFound(req, res) {
-  return res.status(404).json({ message: `Route not found: ${req.method} ${req.originalUrl}` });
+  const safePath = String(req.originalUrl || req.url || '/').split('?')[0];
+  return res.status(404).json({ message: `Route not found: ${req.method} ${safePath}` });
 }
 
 function redactSensitive(text) {
