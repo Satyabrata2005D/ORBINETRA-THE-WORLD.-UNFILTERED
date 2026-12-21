@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import dotenv from 'dotenv';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,13 +10,58 @@ const serverEnvPath = path.resolve(__dirname, '../../.env');
 dotenv.config({ path: serverEnvPath });
 dotenv.config({ path: rootEnvPath });
 
-const requiredInProduction = ['JWT_SECRET', 'OTP_HASH_SECRET'];
+const MIN_SECRET_LENGTH = 32;
 
-if (process.env.NODE_ENV === 'production') {
-  for (const key of requiredInProduction) {
-    if (!process.env[key]) throw new Error(`${key} is required in production.`);
+export function validateRuntimeConfig(rawEnv = process.env) {
+  const effectiveNodeEnv = String(rawEnv.NODE_ENV || '').trim() || 'production';
+  const isTest = effectiveNodeEnv === 'test';
+  const isProd = effectiveNodeEnv === 'production';
+
+  if (!isTest) {
+    const jwtSecret = String(rawEnv.JWT_SECRET || '').trim();
+    const otpSecret = String(rawEnv.OTP_HASH_SECRET || '').trim();
+    if (jwtSecret.length < MIN_SECRET_LENGTH) {
+      throw new Error(`JWT_SECRET must be set and at least ${MIN_SECRET_LENGTH} characters long (NODE_ENV=${effectiveNodeEnv}).`);
+    }
+    if (otpSecret.length < MIN_SECRET_LENGTH) {
+      throw new Error(`OTP_HASH_SECRET must be set and at least ${MIN_SECRET_LENGTH} characters long (NODE_ENV=${effectiveNodeEnv}).`);
+    }
+    if (jwtSecret === otpSecret) {
+      throw new Error('OTP_HASH_SECRET must be distinct from JWT_SECRET.');
+    }
   }
+
+  if (isProd) {
+    const requiredInProd = [
+      'MONGODB_URI',
+      'SMTP_HOST',
+      'SMTP_PORT',
+      'SMTP_USER',
+      'SMTP_PASS',
+      'EMAIL_FROM',
+      'CLIENT_URL'
+    ];
+    for (const key of requiredInProd) {
+      if (!String(rawEnv[key] || '').trim()) {
+        throw new Error(`${key} is required in production.`);
+      }
+    }
+    const clientUrl = String(rawEnv.CLIENT_URL || '').trim();
+    let parsedClient;
+    try {
+      parsedClient = new URL(clientUrl);
+    } catch {
+      throw new Error('CLIENT_URL must be a valid https:// URL in production.');
+    }
+    if (parsedClient.protocol !== 'https:') {
+      throw new Error('CLIENT_URL must use https:// in production.');
+    }
+  }
+
+  return effectiveNodeEnv;
 }
+
+const resolvedNodeEnv = validateRuntimeConfig(process.env);
 
 export function getTenYearCutoffIso(referenceDate = new Date()) {
   const cutoff = new Date(Date.UTC(
@@ -32,13 +78,18 @@ function numEnv(val, fallback) {
   return Number.isFinite(parsed) ? parsed : fallback;
 }
 
+const ephemeralTestJwt = resolvedNodeEnv === 'test' ? crypto.randomBytes(32).toString('hex') : '';
+const ephemeralTestOtp = resolvedNodeEnv === 'test' ? crypto.randomBytes(32).toString('hex') : '';
+
 export const env = {
   port: numEnv(process.env.PORT, 5001),
-  nodeEnv: process.env.NODE_ENV || 'development',
-  clientUrl: (process.env.CLIENT_URL || 'http://localhost:5173').replace(/\/+$/, ''),
+  nodeEnv: resolvedNodeEnv,
+  clientUrl: (process.env.CLIENT_URL || (resolvedNodeEnv === 'production' ? '' : 'http://localhost:5173')).replace(/\/+$/, ''),
+  cookieSameSite: process.env.COOKIE_SAMESITE || 'lax',
   mongoUri: process.env.MONGODB_URI || '',
-  jwtSecret: process.env.JWT_SECRET || 'development-only-change-this-secret-before-deploying',
+  jwtSecret: String(process.env.JWT_SECRET || '').trim() || ephemeralTestJwt,
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
+  fieldEncryptionKey: String(process.env.FIELD_ENCRYPTION_KEY || '').trim(),
   newsProvider: process.env.NEWS_PROVIDER || 'hybrid',
   newsApiKey: process.env.NEWSAPI_ORG_API_KEY || process.env.NEWS_API_KEY || '',
   newsApiAiKey: process.env.NEWSAPI_AI_API_KEY || process.env.EVENT_REGISTRY_API_KEY || '',
@@ -78,7 +129,7 @@ export const env = {
   smtpUser: process.env.SMTP_USER || '',
   smtpPass: process.env.SMTP_PASS || '',
   emailFrom: process.env.EMAIL_FROM || 'ORBINETRA <no-reply@orbinetra.local>',
-  otpHashSecret: process.env.OTP_HASH_SECRET || process.env.JWT_SECRET || 'development-only-otp-hash-secret-change-in-production',
+  otpHashSecret: String(process.env.OTP_HASH_SECRET || '').trim() || ephemeralTestOtp,
   emailOtpTtlMinutes: Math.max(2, Math.min(30, numEnv(process.env.EMAIL_OTP_TTL_MINUTES, 10))),
   emailOtpResendSeconds: Math.max(15, Math.min(300, numEnv(process.env.EMAIL_OTP_RESEND_SECONDS, 60))),
   emailOtpMaxAttempts: Math.max(3, Math.min(10, numEnv(process.env.EMAIL_OTP_MAX_ATTEMPTS, 5))),

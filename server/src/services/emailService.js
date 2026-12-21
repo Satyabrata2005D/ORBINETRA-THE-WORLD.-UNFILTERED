@@ -200,25 +200,25 @@ export async function sendOtpEmail({ to, name, otp, purpose = 'register', ttlMin
     }
   }
 
-  if (env.nodeEnv === 'production') {
-    const err = new Error('Email verification service (SMTP) is not configured on the server.');
-    err.statusCode = 503;
-    err.code = 'EMAIL_SERVICE_UNCONFIGURED';
-    throw err;
+  // Clearly marked dev/test fallback — NEVER runs outside exact development or test NODE_ENV
+  if (env.nodeEnv === 'development' || env.nodeEnv === 'test') {
+    if (env.nodeEnv === 'development') {
+      console.warn(`[DEV TEST MAILER — SMTP NOT CONFIGURED] purpose=${purpose} to=${maskEmail(to)} otp=${otp} (expires ${ttlMinutes}m)`);
+    }
+    return { delivered: false, mode: 'dev_console_fallback', messageId: null };
   }
 
-  // Clearly marked development-only fallback — NEVER logs passwords or runs in production
-  if (env.nodeEnv === 'development') {
-    console.warn(`[DEV TEST MAILER — SMTP NOT CONFIGURED] purpose=${purpose} to=${maskEmail(to)} otp=${otp} (expires ${ttlMinutes}m)`);
-  }
-  return { delivered: false, mode: 'dev_console_fallback', messageId: null };
+  const err = new Error('Email verification service (SMTP) is not configured on the server.');
+  err.statusCode = 503;
+  err.code = 'EMAIL_SERVICE_UNCONFIGURED';
+  throw err;
 }
 
 export function getEmailServiceStatus() {
   const check = validateSmtpConfig();
   return {
     smtpConfigured: check.valid,
-    mode: check.valid ? 'smtp' : (env.nodeEnv === 'production' ? 'unconfigured' : 'dev_test_mailer'),
+    mode: check.valid ? 'smtp' : ((env.nodeEnv === 'development' || env.nodeEnv === 'test') ? 'dev_test_mailer' : 'unconfigured'),
     missing: check.missing,
     warnings: check.warnings
   };
