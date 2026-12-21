@@ -16,7 +16,8 @@ const validProdEnv = {
   SMTP_USER: 'mailer@example.com',
   SMTP_PASS: 'example-app-password',
   EMAIL_FROM: 'ORBINETRA <mailer@example.com>',
-  CLIENT_URL: 'https://orbinetra.example'
+  CLIENT_URL: 'https://orbinetra.example',
+  FIELD_ENCRYPTION_KEY: 'c'.repeat(64)
 };
 
 test('Task 3: unset NODE_ENV defaults to production and enforces all production secrets', () => {
@@ -32,6 +33,7 @@ test('Task 3: unset NODE_ENV defaults to production and enforces all production 
   assert.throws(() => validateRuntimeConfig({ ...validProdEnv, MONGODB_URI: '' }), /MONGODB_URI/);
   assert.throws(() => validateRuntimeConfig({ ...validProdEnv, SMTP_PASS: '' }), /SMTP_PASS/);
   assert.throws(() => validateRuntimeConfig({ ...validProdEnv, CLIENT_URL: 'http://orbinetra.example' }), /https:\/\//);
+  assert.throws(() => validateRuntimeConfig({ ...validProdEnv, FIELD_ENCRYPTION_KEY: 'not-a-key' }), /FIELD_ENCRYPTION_KEY/);
 
   assert.equal(validateRuntimeConfig({ NODE_ENV: 'test' }), 'test');
 });

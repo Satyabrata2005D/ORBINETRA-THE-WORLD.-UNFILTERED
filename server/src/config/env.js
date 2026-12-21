@@ -56,6 +56,14 @@ export function validateRuntimeConfig(rawEnv = process.env) {
     if (parsedClient.protocol !== 'https:') {
       throw new Error('CLIENT_URL must use https:// in production.');
     }
+    const rawEncKey = String(rawEnv.FIELD_ENCRYPTION_KEY || '').trim();
+    const isValidHexKey = /^[0-9a-fA-F]{64}$/.test(rawEncKey);
+    const isValidB64Key = (() => {
+      try { return Boolean(rawEncKey) && Buffer.from(rawEncKey, 'base64').length === 32; } catch { return false; }
+    })();
+    if (!isValidHexKey && !isValidB64Key) {
+      throw new Error('FIELD_ENCRYPTION_KEY must be set to a 32-byte base64 or 64-char hex key in production.');
+    }
   }
 
   return effectiveNodeEnv;

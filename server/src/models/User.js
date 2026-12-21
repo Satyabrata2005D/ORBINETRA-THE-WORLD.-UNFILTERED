@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import { hashPassword, normalizeEmail, verifyPasswordAndNeedsRehash } from '../utils/security.js';
+import { decryptField, encryptField, isEncryptedValue, isFieldEncryptionConfigured } from '../utils/fieldEncryption.js';
 
 const preferencesSchema = new mongoose.Schema(
   {
@@ -23,7 +24,7 @@ const userSchema = new mongoose.Schema(
     avatarUrl: { type: String, default: null },
     avatarStorageKey: { type: String, default: null, select: false },
     phoneNumber: { type: String, default: null, select: false },
-    dateOfBirth: { type: Date, default: null, select: false },
+    dateOfBirth: { type: mongoose.Schema.Types.Mixed, default: null, select: false },
     countryOfOrigin: { type: String, uppercase: true, trim: true, default: null },
     password: { type: String, required: true, minlength: 8, select: false },
     role: { type: String, enum: ['reader', 'editor', 'admin'], default: 'reader' },
@@ -107,11 +108,20 @@ userSchema.pre('findOneAndReplace', blockImmutableUpdates);
 userSchema.pre('replaceOne', blockImmutableUpdates);
 
 userSchema.pre('save', async function hashPasswordHook() {
-  if (!this.isModified('password')) return;
-  if (typeof this.password === 'string' && (this.password.startsWith('$argon2') || /^\$2[aby]\$/.test(this.password))) {
-    return;
+  if (this.isModified('password')) {
+    if (typeof this.password !== 'string' || (!this.password.startsWith('$argon2') && !/^\$2[aby]\$/.test(this.password))) {
+      this.password = await hashPassword(this.password);
+    }
   }
-  this.password = await hashPassword(this.password);
+  if (this.isModified('phoneNumber') && this.phoneNumber && !isEncryptedValue(this.phoneNumber) && isFieldEncryptionConfigured()) {
+    this.phoneNumber = encryptField(this.phoneNumber);
+  }
+  if (this.isModified('dateOfBirth') && this.dateOfBirth && !isEncryptedValue(this.dateOfBirth) && isFieldEncryptionConfigured()) {
+    const dobIso = this.dateOfBirth instanceof Date && !Number.isNaN(this.dateOfBirth.getTime())
+      ? this.dateOfBirth.toISOString().slice(0, 10)
+      : String(this.dateOfBirth).slice(0, 10);
+    this.dateOfBirth = encryptField(dobIso);
+  }
 });
 
 userSchema.methods.comparePassword = async function comparePassword(candidate) {
@@ -139,11 +149,11 @@ userSchema.methods.publicProfile = function publicProfile() {
 };
 
 userSchema.methods.ownProfile = function ownProfile() {
-  const dob = this.dateOfBirth instanceof Date && !Number.isNaN(this.dateOfBirth.getTime())
-    ? this.dateOfBirth.toISOString().slice(0, 10)
-    : null;
+  const rawPhone = decryptField(this.phoneNumber);
+  const rawDob = decryptField(this.dateOfBirth);
+  const dob = rawDob && /^\d{4}-\d{2}-\d{2}/.test(rawDob) ? rawDob.slice(0, 10) : null;
   const prefs = this.preferences?.toObject ? this.preferences.toObject() : (this.preferences || {});
-  const hasAllProfileFields = Boolean(this.avatarUrl && this.phoneNumber && dob && this.countryOfOrigin);
+  const hasAllProfileFields = Boolean(this.avatarUrl && rawPhone && dob && this.countryOfOrigin);
 
   return {
     id: this._id,
@@ -153,7 +163,7 @@ userSchema.methods.ownProfile = function ownProfile() {
     emailVerified: Boolean(this.emailVerifiedAt),
     emailVerifiedAt: this.emailVerifiedAt || null,
     avatarUrl: this.avatarUrl || null,
-    phoneNumber: this.phoneNumber || null,
+    phoneNumber: rawPhone || null,
     dateOfBirth: dob,
     countryOfOrigin: this.countryOfOrigin || null,
     role: this.role,
