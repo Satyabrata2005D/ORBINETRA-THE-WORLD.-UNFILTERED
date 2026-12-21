@@ -42,22 +42,21 @@ userSchema.post('init', function snapshotImmutableFields(doc) {
   doc.$locals.originalUserId = doc.userId || null;
 });
 
-userSchema.pre('save', function enforceImmutableIdentity(next) {
+userSchema.pre('save', function enforceImmutableIdentity() {
   if (!this.isNew) {
     if (this.isModified('email') && this.$locals.originalEmail && normalizeEmail(this.email) !== this.$locals.originalEmail) {
       const err = new Error('Your verified email address is permanently linked to your ORBINETRA account and cannot be changed.');
       err.statusCode = 403;
       err.code = 'EMAIL_IMMUTABLE';
-      return next(err);
+      throw err;
     }
     if (this.isModified('userId') && this.$locals.originalUserId && this.userId !== this.$locals.originalUserId) {
       const err = new Error('Your ORBINETRA User ID is permanent and cannot be changed.');
       err.statusCode = 403;
       err.code = 'USER_ID_IMMUTABLE';
-      return next(err);
+      throw err;
     }
   }
-  return next();
 });
 
 function inspectUpdateForImmutableFields(update) {
@@ -85,21 +84,20 @@ function inspectUpdateForImmutableFields(update) {
   return null;
 }
 
-function blockImmutableUpdates(next) {
+function blockImmutableUpdates() {
   const code = inspectUpdateForImmutableFields(this.getUpdate());
   if (code === 'EMAIL_IMMUTABLE') {
     const err = new Error('Your verified email address is permanently linked to your ORBINETRA account and cannot be changed.');
     err.statusCode = 403;
     err.code = 'EMAIL_IMMUTABLE';
-    return next(err);
+    throw err;
   }
   if (code === 'USER_ID_IMMUTABLE') {
     const err = new Error('Your ORBINETRA User ID is permanent and cannot be changed.');
     err.statusCode = 403;
     err.code = 'USER_ID_IMMUTABLE';
-    return next(err);
+    throw err;
   }
-  return next();
 }
 
 userSchema.pre('findOneAndUpdate', blockImmutableUpdates);
@@ -108,13 +106,12 @@ userSchema.pre('updateMany', blockImmutableUpdates);
 userSchema.pre('findOneAndReplace', blockImmutableUpdates);
 userSchema.pre('replaceOne', blockImmutableUpdates);
 
-userSchema.pre('save', async function hashPasswordHook(next) {
-  if (!this.isModified('password')) return next();
+userSchema.pre('save', async function hashPasswordHook() {
+  if (!this.isModified('password')) return;
   if (typeof this.password === 'string' && (this.password.startsWith('$argon2') || /^\$2[aby]\$/.test(this.password))) {
-    return next();
+    return;
   }
   this.password = await hashPassword(this.password);
-  next();
 });
 
 userSchema.methods.comparePassword = async function comparePassword(candidate) {

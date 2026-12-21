@@ -351,7 +351,7 @@ export async function verifyRegisterOtp(req, res, next) {
         otpAttempts: { $lt: env.emailOtpMaxAttempts }
       },
       { $inc: { otpAttempts: 1 } },
-      { new: true }
+      { returnDocument: 'after' }
     ).select('+otpHash');
 
     if (!pending) {
@@ -392,7 +392,7 @@ export async function verifyRegisterOtp(req, res, next) {
           completionTokenExpiresAt: new Date(now.getTime() + COMPLETION_TOKEN_TTL_MS)
         }
       },
-      { new: true }
+      { returnDocument: 'after' }
     );
     if (!consumed) {
       return res.status(400).json({ message: 'This verification code has already been used. Please request a new code.' });
@@ -446,7 +446,7 @@ export async function completeRegistration(req, res, next) {
       {
         $set: { completedAt: now, completionTokenHash: null }
       },
-      { new: true }
+      { returnDocument: 'after' }
     );
 
     if (!pending) {
@@ -486,7 +486,7 @@ export async function completeRegistration(req, res, next) {
     const claimedAvatar = await AvatarUpload.findOneAndUpdate(
       { storageKey: finalAvatarKey, consumedAt: null },
       { $set: { consumedAt: now } },
-      { new: true }
+      { returnDocument: 'after' }
     );
     if (!claimedAvatar) {
       await restoreCompletion();
@@ -669,7 +669,7 @@ export async function verifyForgotPasswordOtp(req, res, next) {
         otpAttempts: { $lt: env.emailOtpMaxAttempts }
       },
       { $inc: { otpAttempts: 1 } },
-      { new: true }
+      { returnDocument: 'after' }
     ).select('+otpHash');
 
     if (!record) {
@@ -704,7 +704,7 @@ export async function verifyForgotPasswordOtp(req, res, next) {
           resetTokenExpiresAt: new Date(now.getTime() + RESET_TOKEN_TTL_MS)
         }
       },
-      { new: true }
+      { returnDocument: 'after' }
     );
     if (!consumed) {
       return res.status(400).json({ message: 'This reset code has already been used. Please request a new one.' });
@@ -734,7 +734,7 @@ export async function resetPassword(req, res, next) {
         resetTokenExpiresAt: { $gt: now }
       },
       { $set: { usedAt: now, resetTokenHash: null } },
-      { new: true }
+      { returnDocument: 'after' }
     );
 
     if (!record) {

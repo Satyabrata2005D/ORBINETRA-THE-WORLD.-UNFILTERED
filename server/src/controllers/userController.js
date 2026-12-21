@@ -66,7 +66,7 @@ export async function toggleBookmark(req, res, next) {
     const updated = await User.findByIdAndUpdate(
       req.user._id,
       alreadySaved ? { $pull: { bookmarks: targetId } } : { $addToSet: { bookmarks: targetId } },
-      { new: true }
+      { returnDocument: 'after' }
     ).select('bookmarks');
     res.json({ saved: !alreadySaved, bookmarks: updated?.bookmarks || [] });
   } catch (error) { next(error); }

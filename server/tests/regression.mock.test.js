@@ -22,13 +22,15 @@ const savedKeys = {
   newscatcherApiKey: env.newscatcherApiKey,
   gnewsApiKey: env.gnewsApiKey,
   newsApiKey: env.newsApiKey,
-  guardianApiKey: env.guardianApiKey
+  guardianApiKey: env.guardianApiKey,
+  onDemandDailyLimit: env.onDemandDailyLimit
 };
 
 let dbConnected = false;
 
 test.before(async () => {
   dbConnected = await connectDatabase();
+  env.onDemandDailyLimit = 1000;
 });
 
 test.after(async () => {

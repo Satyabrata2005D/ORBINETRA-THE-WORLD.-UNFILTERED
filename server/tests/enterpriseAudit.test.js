@@ -273,7 +273,7 @@ test('Database immutability & honest S3 storage reporting', async () => {
     (err) => err.code === 'EMAIL_IMMUTABLE'
   );
   await assert.rejects(
-    () => User.updateOne({ _id: targetUser._id }, [{ $set: { userId: 'ORB-TAMPERED000' } }]),
+    () => User.updateOne({ _id: targetUser._id }, [{ $set: { userId: 'ORB-TAMPERED000' } }], { updatePipeline: true }),
     (err) => err.code === 'USER_ID_IMMUTABLE'
   );
 

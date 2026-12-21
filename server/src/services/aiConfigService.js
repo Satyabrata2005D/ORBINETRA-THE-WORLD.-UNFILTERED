@@ -90,7 +90,7 @@ export async function updateAISettings(patch = {}, updatedBy = 'admin') {
   const doc = await AISettings.findOneAndUpdate(
     { key: 'global_ai_controls' },
     { $set: allowed, $setOnInsert: { key: 'global_ai_controls' } },
-    { upsert: true, new: true }
+    { upsert: true, returnDocument: 'after' }
   ).lean();
 
   return doc;

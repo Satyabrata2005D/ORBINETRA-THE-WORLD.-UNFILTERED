@@ -673,7 +673,7 @@ export async function executeAIResearchPipeline(input = {}, deps = {}) {
                 firstIngestedAt: new Date()
               }
             },
-            { upsert: true, new: true }
+            { upsert: true, returnDocument: 'after' }
           );
 
           // Link verification & evidence to the article
@@ -748,7 +748,7 @@ export async function executeAIResearchPipeline(input = {}, deps = {}) {
                 }
               }
             },
-            { upsert: true, new: true }
+            { upsert: true, returnDocument: 'after' }
           );
           jobDoc.editorialReviewId = reviewDoc._id;
           jobDoc.generatedArticleId = generatedArticleDoc._id;

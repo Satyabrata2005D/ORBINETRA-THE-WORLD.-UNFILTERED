@@ -107,7 +107,7 @@ export async function subscribeNewsletter(req, res, next) {
             subscribedAt: new Date()
           }
         },
-        { upsert: true, new: true }
+        { upsert: true, returnDocument: 'after' }
       );
       persisted = true;
     }

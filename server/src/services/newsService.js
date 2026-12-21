@@ -76,7 +76,7 @@ export async function consumeOnDemandQuota(providerId, { limit = env.onDemandDai
       const updated = await ProviderStatus.findOneAndUpdate(
         { providerId, onDemandQuotaDate: today, onDemandRequestsToday: { $lt: limit } },
         { $inc: { onDemandRequestsToday: 1 } },
-        { new: true }
+        { returnDocument: 'after' }
       ).lean();
       return Boolean(updated);
     } catch {
